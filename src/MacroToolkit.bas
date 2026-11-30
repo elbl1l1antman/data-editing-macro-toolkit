@@ -8,7 +8,7 @@ Attribute VB_Name = "MacroToolkit"
 Option Explicit
 
 ' 현재 툴킷 버전 (외부 모듈에서도 참조 가능하도록 Public 선언)
-Public Const TOOLKIT_VERSION As String = "1.3.10"
+Public Const TOOLKIT_VERSION As String = "1.3.11"
 
 ' 버전 정보를 기록할 숨김 시트 이름 (언더스코어 접두어로 내부 시트임을 표시)
 Public Const VERSION_SHEET As String = "_MacroToolkit"
@@ -175,6 +175,7 @@ Public Sub Toolkit_SetupWorkbook()
     ws.Range("A56").Value = "DataCleanup_ClearResidualBlankValues"
     ws.Range("A57").Value = "DataCleanup_ClearErrorAndZeroValues"
     ws.Range("A58").Value = "SPSS_DeleteOptionColumns"
+    ws.Range("A59").Value = "DataCleanup_ConvertReferenceFormulasToValues"
 
     ' 내용에 맞게 열 너비 자동 조절
     ws.Columns("A:B").AutoFit
@@ -662,7 +663,8 @@ Public Sub Toolkit_LaunchDataCleanup()
         "8. 문자 검진 함수 생성" & vbCrLf & _
         "9. 수식 빈값 정리" & vbCrLf & _
         "10. 오류값/0 지우기" & vbCrLf & _
-        "11. 전화번호 세 열 합치기", _
+        "11. 전화번호 세 열 합치기" & vbCrLf & _
+        "12. 참조 수식 값 변환", _
         "1")
 
     Select Case choice
@@ -677,8 +679,9 @@ Public Sub Toolkit_LaunchDataCleanup()
         Case "9": DataCleanup_ClearResidualBlankValues
         Case "10": DataCleanup_ClearErrorAndZeroValues
         Case "11": Phone_CombineThreeColumns
+        Case "12": DataCleanup_ConvertReferenceFormulasToValues
         Case Else
-            If Len(choice) > 0 Then Toolkit_ShowLauncherError "값 정리", "1~10 중 하나를 선택하세요."
+            If Len(choice) > 0 Then Toolkit_ShowLauncherError "값 정리", "1~12 중 하나를 선택하세요."
     End Select
 End Sub
 
@@ -1022,6 +1025,10 @@ End Sub
 
 Public Sub Ribbon_DataCleanupClearErrorsAndZeros(control As IRibbonControl)
     DataCleanup_ClearErrorAndZeroValues
+End Sub
+
+Public Sub Ribbon_DataCleanupConvertReferenceFormulas(control As IRibbonControl)
+    DataCleanup_ConvertReferenceFormulasToValues
 End Sub
 
 Public Sub Ribbon_AddressConvertOldToRoad(control As IRibbonControl)
