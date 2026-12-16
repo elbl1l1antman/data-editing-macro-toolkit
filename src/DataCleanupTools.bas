@@ -3,6 +3,11 @@ Option Explicit
 
 Private Const PHONE_NORMALIZE_CHUNK_ROWS As Long = 500
 Private Const DATA_CLEANUP_CHUNK_ROWS As Long = 500
+Private Const FORMULA_KIND_SIMPLE As Long = 0
+Private Const FORMULA_KIND_LOOKUP As Long = 1
+Private Const FORMULA_KIND_OTHER_SHEET As Long = 2
+Private Const FORMULA_KIND_EXTERNAL As Long = 3
+Private Const FORMULA_VALUE_LOG_LIMIT As Long = 100000
 
 
 ' ============================================================
@@ -528,6 +533,434 @@ End Function
 
 Public Function DataCleanup_ClearValueKindForTest(ByVal cellValue As Variant) As Long
     DataCleanup_ClearValueKindForTest = DataCleanup_ClearValueKind(cellValue)
+End Function
+
+' ============================================================
+' 참조 수식 값 변환
+' 설  명  : 다른 시트/다른 파일을 참조하거나 조회 함수를 쓰는 수식만
+'           값으로 바꾸고, 같은 시트 안의 단순 계산식은 유지한다.
+'           필터가 걸린 시트에서도 숨은 행까지 제자리에서 처리하도록
+'           복사/붙여넣기 대신 배열 쓰기를 사용한다.
+' ============================================================
+
+Public Sub DataCleanup_ConvertReferenceFormulasToValues()
+    Const TITLE As String = "참조 수식 값 변환"
+    Dim targetRange As Range
+    If Not Toolkit_GetRangeFromUserForm(TITLE, _
+        "값으로 바꿀 수식이 있는 범위를 선택하세요. 시트 전체나 여러 열을 한 번에 선택해도 됩니다.", _
+        targetRange) Then Exit Sub
+    If Not Toolkit_ValidateWorksheet(targetRange.Worksheet, TITLE, True) Then Exit Sub
+
+    Dim mode As String
+    mode = Toolkit_ButtonMenu(TITLE, _
+        "값으로 바꿀 수식 종류를 선택하세요. 선택하지 않은 수식은 그대로 남습니다.", _
+        "reference" & vbTab & "참조 수식만: 다른 시트·다른 파일 참조, XLOOKUP·VLOOKUP·INDEX 등 조회 함수" & vbLf & _
+        "external" & vbTab & "다른 파일(외부 링크) 참조 수식만" & vbLf & _
+        "all" & vbTab & "선택 범위의 모든 수식", _
+        "reference")
+    If Len(mode) = 0 Then Exit Sub
+    Dim minKind As Long
+    Select Case mode
+        Case "reference": minKind = FORMULA_KIND_LOOKUP
+        Case "external": minKind = FORMULA_KIND_EXTERNAL
+        Case "all": minKind = FORMULA_KIND_SIMPLE
+        Case Else: Exit Sub
+    End Select
+
+    Dim workRange As Range
+    Set workRange = Intersect(targetRange, targetRange.Worksheet.UsedRange)
+    Dim formulaCells As Range
+    If Not workRange Is Nothing Then
+        On Error Resume Next
+        Set formulaCells = workRange.SpecialCells(xlCellTypeFormulas)
+        On Error GoTo 0
+    End If
+    If formulaCells Is Nothing Then
+        MsgBox "선택한 범위에 수식이 없습니다.", vbInformation, TITLE
+        Exit Sub
+    End If
+
+    If MsgBox("선택 범위의 수식 " & Format$(formulaCells.Cells.CountLarge, "#,##0") & "개 중 '" & _
+              DataCleanup_FormulaModeLabel(mode) & "'에 해당하는 수식을 현재 결과값으로 바꿉니다." & vbCrLf & vbCrLf & _
+              "필터로 숨겨진 행도 함께 처리합니다. 빈 문자열 결과는 실제 빈셀이 되고, " & _
+              "'001'처럼 숫자로 바뀔 수 있는 텍스트는 텍스트로 유지합니다." & vbCrLf & _
+              "변경한 셀과 원래 수식은 새 '값변환_기록' 시트에 남깁니다(최대 " & _
+              Format$(FORMULA_VALUE_LOG_LIMIT, "#,##0") & "건). 계속할까요?", _
+              vbQuestion + vbYesNo, TITLE) <> vbYes Then Exit Sub
+
+    Dim snapshot As Collection
+    Dim counts(0 To 3) As Long
+    Dim skippedArray As Long, skippedSpill As Long
+    Dim logRows As Collection
+    Set logRows = New Collection
+    Dim totalCells As Long, processedCells As Long
+    totalCells = formulaCells.Cells.CountLarge
+
+    On Error GoTo ErrHandler
+    Set snapshot = Toolkit_CreateRangeSnapshot(formulaCells)
+    Application.ScreenUpdating = False
+    Toolkit_RowProgressStart TITLE, totalCells, "수식 확인 준비 중"
+
+    Dim ws As Worksheet
+    Set ws = formulaCells.Worksheet
+    Dim area As Range
+    For Each area In formulaCells.Areas
+        If DataCleanup_AreaNeedsCellPath(area) Then
+            DataCleanup_ConvertFormulaAreaByCell area, ws.Name, minKind, counts, skippedArray, skippedSpill, logRows
+        Else
+            DataCleanup_ConvertFormulaAreaByArray area, ws.Name, minKind, counts, logRows
+        End If
+        processedCells = processedCells + area.Cells.CountLarge
+        Toolkit_RowProgressUpdate processedCells, totalCells, _
+            "참조 수식 값 변환 중: " & Format$(processedCells, "#,##0") & "/" & Format$(totalCells, "#,##0") & "셀"
+    Next area
+
+    Toolkit_RowProgressClose totalCells
+    Dim convertedCount As Long
+    convertedCount = counts(1) + counts(2) + counts(3)
+    If minKind = FORMULA_KIND_SIMPLE Then convertedCount = convertedCount + counts(0)
+    If convertedCount > 0 Then DataCleanup_WriteFormulaValueLog ws, logRows, convertedCount
+    ws.Activate
+    Application.ScreenUpdating = True
+
+    Dim summary As String
+    summary = "값으로 바꾼 수식: " & Format$(convertedCount, "#,##0") & "개" & vbCrLf & _
+              "  - 다른 파일 참조: " & Format$(counts(3), "#,##0") & vbCrLf & _
+              "  - 다른 시트 참조: " & Format$(IIf(minKind <= FORMULA_KIND_OTHER_SHEET, counts(2), 0), "#,##0") & vbCrLf & _
+              "  - 조회 함수: " & Format$(IIf(minKind <= FORMULA_KIND_LOOKUP, counts(1), 0), "#,##0")
+    If minKind = FORMULA_KIND_SIMPLE Then summary = summary & vbCrLf & "  - 단순 계산식: " & Format$(counts(0), "#,##0")
+    If minKind > FORMULA_KIND_SIMPLE Then
+        Dim keptCount As Long
+        keptCount = totalCells - convertedCount - skippedArray - skippedSpill
+        summary = summary & vbCrLf & "유지한 수식: " & Format$(keptCount, "#,##0") & "개"
+    End If
+    If skippedArray > 0 Then summary = summary & vbCrLf & "배열 수식(Ctrl+Shift+Enter)이라 건너뜀: " & Format$(skippedArray, "#,##0") & "개"
+    If skippedSpill > 0 Then summary = summary & vbCrLf & "동적 배열 시작 셀이 선택 범위 밖이라 건너뜀: " & Format$(skippedSpill, "#,##0") & "개"
+    MsgBox summary, vbInformation, TITLE
+    Exit Sub
+
+ErrHandler:
+    Dim errorNumber As Long, errorDescription As String
+    errorNumber = Err.Number
+    errorDescription = Err.Description
+    On Error Resume Next
+    Toolkit_RestoreRangeSnapshot snapshot
+    On Error GoTo 0
+    Toolkit_RowProgressClose totalCells
+    Application.ScreenUpdating = True
+    If Toolkit_IsCancelError(errorNumber) Then
+        MsgBox "작업을 취소해 변경 전 수식으로 복구했습니다.", vbInformation, TITLE
+        Exit Sub
+    End If
+    MsgBox "참조 수식 값 변환 중 오류가 발생해 변경 전 수식으로 복구했습니다." & vbCrLf & errorDescription, vbExclamation, TITLE
+End Sub
+
+Private Function DataCleanup_FormulaModeLabel(ByVal mode As String) As String
+    Select Case mode
+        Case "reference": DataCleanup_FormulaModeLabel = "참조 수식"
+        Case "external": DataCleanup_FormulaModeLabel = "다른 파일 참조 수식"
+        Case Else: DataCleanup_FormulaModeLabel = "모든 수식"
+    End Select
+End Function
+
+Private Function DataCleanup_AreaNeedsCellPath(ByVal area As Range) As Boolean
+    Dim flag As Variant
+    flag = area.HasArray
+    If IsNull(flag) Then DataCleanup_AreaNeedsCellPath = True: Exit Function
+    If CBool(flag) Then DataCleanup_AreaNeedsCellPath = True: Exit Function
+
+    On Error Resume Next
+    flag = False
+    flag = area.HasSpill
+    If Err.Number <> 0 Then flag = False
+    On Error GoTo 0
+    If IsNull(flag) Then DataCleanup_AreaNeedsCellPath = True: Exit Function
+    DataCleanup_AreaNeedsCellPath = CBool(flag)
+End Function
+
+Private Sub DataCleanup_ConvertFormulaAreaByArray(ByVal area As Range, ByVal ownSheetName As String, _
+                                                  ByVal minKind As Long, ByRef counts() As Long, _
+                                                  ByVal logRows As Collection)
+    Dim formulas As Variant, values As Variant
+    formulas = DataCleanup_ReadAreaMatrix(area, True)
+    values = DataCleanup_ReadAreaMatrix(area, False)
+
+    Dim r As Long, c As Long, kind As Long, changed As Boolean
+    For r = 1 To UBound(formulas, 1)
+        For c = 1 To UBound(formulas, 2)
+            If DataCleanup_IsFormulaValue(formulas(r, c)) Then
+                kind = DataCleanup_FormulaReferenceKind(CStr(formulas(r, c)), ownSheetName)
+                counts(kind) = counts(kind) + 1
+                If kind >= minKind Then
+                    DataCleanup_AddFormulaValueLog logRows, area.Cells(r, c), kind, CStr(formulas(r, c)), values(r, c)
+                    formulas(r, c) = DataCleanup_ValueForFormulaWrite(values(r, c))
+                    changed = True
+                End If
+            End If
+        Next c
+        If (r Mod 500) = 0 Then Toolkit_RaiseIfCancelled
+    Next r
+
+    If changed Then
+        If area.Cells.CountLarge = 1 Then
+            area.Formula2 = formulas(1, 1)
+        Else
+            area.Formula2 = formulas
+        End If
+    End If
+End Sub
+
+Private Sub DataCleanup_ConvertFormulaAreaByCell(ByVal area As Range, ByVal ownSheetName As String, _
+                                                 ByVal minKind As Long, ByRef counts() As Long, _
+                                                 ByRef skippedArray As Long, ByRef skippedSpill As Long, _
+                                                 ByVal logRows As Collection)
+    Dim cell As Range, kind As Long, formulaText As String
+    For Each cell In area.Cells
+        If cell.HasArray Then
+            skippedArray = skippedArray + 1
+        ElseIf DataCleanup_IsSpillChild(cell) Then
+            ' 동적 배열의 하위 셀은 시작 셀을 처리할 때 함께 값으로 바뀐다.
+            If Intersect(cell.SpillParent, area) Is Nothing Then skippedSpill = skippedSpill + 1
+        ElseIf cell.HasFormula Then
+            formulaText = CStr(cell.Formula2)
+            kind = DataCleanup_FormulaReferenceKind(formulaText, ownSheetName)
+            counts(kind) = counts(kind) + 1
+            If kind >= minKind Then
+                If DataCleanup_IsSpillAnchor(cell) Then
+                    Dim spillRange As Range, spillValues As Variant
+                    Set spillRange = cell.SpillingToRange
+                    spillValues = DataCleanup_ReadAreaMatrix(spillRange, False)
+                    DataCleanup_AddFormulaValueLog logRows, cell, kind, formulaText, spillValues(1, 1)
+                    Dim r As Long, c As Long
+                    For r = 1 To UBound(spillValues, 1)
+                        For c = 1 To UBound(spillValues, 2)
+                            spillValues(r, c) = DataCleanup_ValueForFormulaWrite(spillValues(r, c))
+                        Next c
+                    Next r
+                    cell.ClearContents
+                    If spillRange.Cells.CountLarge = 1 Then
+                        spillRange.Formula2 = spillValues(1, 1)
+                    Else
+                        spillRange.Formula2 = spillValues
+                    End If
+                Else
+                    DataCleanup_AddFormulaValueLog logRows, cell, kind, formulaText, cell.Value2
+                    cell.Formula2 = DataCleanup_ValueForFormulaWrite(cell.Value2)
+                End If
+            End If
+        End If
+    Next cell
+End Sub
+
+Private Function DataCleanup_IsSpillAnchor(ByVal cell As Range) As Boolean
+    On Error Resume Next
+    DataCleanup_IsSpillAnchor = cell.HasSpill And (cell.SpillParent.Address = cell.Address)
+    On Error GoTo 0
+End Function
+
+Private Function DataCleanup_IsSpillChild(ByVal cell As Range) As Boolean
+    On Error Resume Next
+    DataCleanup_IsSpillChild = cell.HasSpill And (cell.SpillParent.Address <> cell.Address)
+    On Error GoTo 0
+End Function
+
+Private Function DataCleanup_ReadAreaMatrix(ByVal area As Range, ByVal readFormulas As Boolean) As Variant
+    Dim raw As Variant
+    If readFormulas Then raw = area.Formula2 Else raw = area.Value2
+    If area.Cells.CountLarge > 1 Then
+        DataCleanup_ReadAreaMatrix = raw
+        Exit Function
+    End If
+    Dim result(1 To 1, 1 To 1) As Variant
+    result(1, 1) = raw
+    DataCleanup_ReadAreaMatrix = result
+End Function
+
+' 반환값: 0 단순 계산식, 1 조회 함수, 2 다른 시트 참조, 3 다른 파일 참조
+Private Function DataCleanup_FormulaReferenceKind(ByVal formulaText As String, ByVal ownSheetName As String) As Long
+    Dim body As String
+    body = DataCleanup_StripFormulaStrings(formulaText)
+
+    Static externalRx As Object, sheetRx As Object, lookupRx As Object
+    If externalRx Is Nothing Then
+        Set externalRx = CreateObject("VBScript.RegExp")
+        externalRx.Global = False
+        externalRx.IgnoreCase = True
+        externalRx.Pattern = "'[^']*\[[^\]]+\][^']*'!|\[[^\[\]]+\][^\s'!(),=+\-*/&<>^;:{}\[\]""]+!|'[^']*\.(xls|xlsx|xlsm|xlsb|xlam|csv)'!|[^\s'!(),=+\-*/&<>^;:{}\[\]""]+\.(xls|xlsx|xlsm|xlsb|xlam|csv)!"
+        Set sheetRx = CreateObject("VBScript.RegExp")
+        sheetRx.Global = True
+        sheetRx.Pattern = "'((?:[^']|'')+)'!|([^\s'!(),=+\-*/&<>^;:{}\[\]""]+)!"
+        Set lookupRx = CreateObject("VBScript.RegExp")
+        lookupRx.Global = False
+        lookupRx.IgnoreCase = True
+        lookupRx.Pattern = "(^|[^A-Za-z0-9_.])(_xlfn\.)?(XLOOKUP|VLOOKUP|HLOOKUP|LOOKUP|INDEX|MATCH|XMATCH|INDIRECT|OFFSET|GETPIVOTDATA|FILTER)\s*\("
+    End If
+
+    If externalRx.Test(body) Then
+        DataCleanup_FormulaReferenceKind = FORMULA_KIND_EXTERNAL
+        Exit Function
+    End If
+
+    Dim matches As Object, m As Object, sheetName As String
+    Set matches = sheetRx.Execute(body)
+    For Each m In matches
+        If Len(m.SubMatches(0)) > 0 Then
+            sheetName = Replace(m.SubMatches(0), "''", "'")
+        Else
+            sheetName = m.SubMatches(1)
+        End If
+        If StrComp(sheetName, ownSheetName, vbTextCompare) <> 0 Then
+            DataCleanup_FormulaReferenceKind = FORMULA_KIND_OTHER_SHEET
+            Exit Function
+        End If
+    Next m
+
+    If lookupRx.Test(body) Then
+        DataCleanup_FormulaReferenceKind = FORMULA_KIND_LOOKUP
+    Else
+        DataCleanup_FormulaReferenceKind = FORMULA_KIND_SIMPLE
+    End If
+End Function
+
+Public Function DataCleanup_FormulaReferenceKindForTest(ByVal formulaText As String, ByVal ownSheetName As String) As Long
+    DataCleanup_FormulaReferenceKindForTest = DataCleanup_FormulaReferenceKind(formulaText, ownSheetName)
+End Function
+
+' 수식 안의 "문자열" 상수를 지워 시트명·함수명 판정에서 제외한다.
+Private Function DataCleanup_StripFormulaStrings(ByVal formulaText As String) As String
+    Dim i As Long, ch As String, inString As Boolean
+    Dim result As String
+    result = formulaText
+    For i = 1 To Len(formulaText)
+        ch = Mid$(formulaText, i, 1)
+        If ch = """" Then
+            inString = Not inString
+            Mid$(result, i, 1) = """"
+        ElseIf inString Then
+            Mid$(result, i, 1) = " "
+        End If
+    Next i
+    DataCleanup_StripFormulaStrings = result
+End Function
+
+' 값 쓰기 시 Excel이 숫자·날짜·논리값·수식으로 다시 해석할 수 있는 텍스트는
+' 앞에 작은따옴표를 붙여 텍스트로 유지한다.
+Private Function DataCleanup_ValueForFormulaWrite(ByVal cellValue As Variant) As Variant
+    If VarType(cellValue) <> vbString Then
+        DataCleanup_ValueForFormulaWrite = cellValue
+        Exit Function
+    End If
+
+    Dim textValue As String
+    textValue = CStr(cellValue)
+    If Len(textValue) = 0 Then
+        DataCleanup_ValueForFormulaWrite = Empty
+    ElseIf DataCleanup_TextNeedsPrefix(textValue) Then
+        DataCleanup_ValueForFormulaWrite = "'" & textValue
+    Else
+        DataCleanup_ValueForFormulaWrite = textValue
+    End If
+End Function
+
+Private Function DataCleanup_TextNeedsPrefix(ByVal textValue As String) As Boolean
+    Dim firstChar As String, trimmed As String
+    firstChar = Left$(textValue, 1)
+    If InStr(1, "=+-@'#", firstChar, vbBinaryCompare) > 0 Then DataCleanup_TextNeedsPrefix = True: Exit Function
+    trimmed = Trim$(textValue)
+    If Len(trimmed) = 0 Then Exit Function
+    Select Case UCase$(trimmed)
+        Case "TRUE", "FALSE", "참", "거짓"
+            DataCleanup_TextNeedsPrefix = True: Exit Function
+    End Select
+    If IsNumeric(trimmed) Or IsDate(trimmed) Then DataCleanup_TextNeedsPrefix = True: Exit Function
+    If Right$(trimmed, 1) = "%" Then
+        If IsNumeric(Left$(trimmed, Len(trimmed) - 1)) Then DataCleanup_TextNeedsPrefix = True: Exit Function
+    End If
+    If trimmed Like "*#/#*" Or trimmed Like "*#:#*" Or trimmed Like "*#-#*" Or trimmed Like "*#.#*" Then
+        If Not trimmed Like "*[!0-9 ./:-]*" Then DataCleanup_TextNeedsPrefix = True
+    End If
+End Function
+
+Public Function DataCleanup_ValueForFormulaWriteForTest(ByVal cellValue As Variant) As Variant
+    DataCleanup_ValueForFormulaWriteForTest = DataCleanup_ValueForFormulaWrite(cellValue)
+End Function
+
+Private Sub DataCleanup_AddFormulaValueLog(ByVal logRows As Collection, ByVal cell As Range, ByVal kind As Long, _
+                                           ByVal formulaText As String, ByVal cellValue As Variant)
+    If logRows.Count >= FORMULA_VALUE_LOG_LIMIT Then Exit Sub
+    Dim valueText As String
+    If IsError(cellValue) Then
+        valueText = CStr(cell.Text)
+    ElseIf IsEmpty(cellValue) Then
+        valueText = ""
+    Else
+        valueText = CStr(cellValue)
+    End If
+    logRows.Add Array(cell.Address(False, False), DataCleanup_FormulaKindLabel(kind), formulaText, valueText)
+End Sub
+
+Private Function DataCleanup_FormulaKindLabel(ByVal kind As Long) As String
+    Select Case kind
+        Case FORMULA_KIND_EXTERNAL: DataCleanup_FormulaKindLabel = "다른 파일 참조"
+        Case FORMULA_KIND_OTHER_SHEET: DataCleanup_FormulaKindLabel = "다른 시트 참조"
+        Case FORMULA_KIND_LOOKUP: DataCleanup_FormulaKindLabel = "조회 함수"
+        Case Else: DataCleanup_FormulaKindLabel = "단순 계산식"
+    End Select
+End Function
+
+Private Sub DataCleanup_WriteFormulaValueLog(ByVal sourceWs As Worksheet, ByVal logRows As Collection, ByVal convertedCount As Long)
+    Dim wb As Workbook, sourceName As String
+    Set wb = sourceWs.Parent
+    sourceName = sourceWs.Name
+    Dim logWs As Worksheet
+    Set logWs = wb.Worksheets.Add(After:=wb.Worksheets(wb.Worksheets.Count))
+    logWs.Name = DataCleanup_UniqueSheetName(wb, "값변환_기록")
+
+    logWs.Range("A1").Value = "참조 수식 값 변환 기록"
+    logWs.Range("A2").Value = "대상 시트: " & sourceName & " / 실행: " & Format$(Now, "yyyy-mm-dd hh:nn:ss") & _
+                              " / 변환 " & Format$(convertedCount, "#,##0") & "개"
+    If convertedCount > logRows.Count Then
+        logWs.Range("A3").Value = "기록은 처음 " & Format$(logRows.Count, "#,##0") & "건까지만 남겼습니다."
+    End If
+
+    Dim output() As Variant
+    ReDim output(1 To logRows.Count + 1, 1 To 4)
+    output(1, 1) = "셀"
+    output(1, 2) = "유형"
+    output(1, 3) = "원래 수식"
+    output(1, 4) = "변환 값"
+    Dim i As Long, item As Variant
+    i = 1
+    For Each item In logRows
+        i = i + 1
+        output(i, 1) = item(0)
+        output(i, 2) = item(1)
+        output(i, 3) = item(2)
+        output(i, 4) = item(3)
+    Next item
+
+    With logWs.Range("A5").Resize(UBound(output, 1), 4)
+        .NumberFormat = "@"
+        .Value = output
+        .Rows(1).Font.Bold = True
+    End With
+    logWs.Columns("A:B").AutoFit
+    logWs.Columns("C:D").ColumnWidth = 60
+End Sub
+
+Private Function DataCleanup_UniqueSheetName(ByVal wb As Workbook, ByVal baseName As String) As String
+    Dim candidate As String, suffix As Long, ws As Worksheet, exists As Boolean
+    candidate = baseName
+    Do
+        exists = False
+        For Each ws In wb.Worksheets
+            If StrComp(ws.Name, candidate, vbTextCompare) = 0 Then exists = True: Exit For
+        Next ws
+        If Not exists Then Exit Do
+        suffix = suffix + 1
+        candidate = baseName & "_" & CStr(suffix)
+    Loop
+    DataCleanup_UniqueSheetName = candidate
 End Function
 
 ' ============================================================

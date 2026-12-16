@@ -88,43 +88,25 @@ $procedureNames = @(
     "CompanyName_IsHangulLetter",
     "CompanyName_PronounceEnglishWords",
     "CompanyName_PronounceEnglishToken",
-    "CompanyName_LongestEnglishWordKorean",
+    "CompanyName_SegmentEnglishToken",
+    "CompanyName_SegmentRelax",
     "CompanyName_TryEnglishWordKorean",
     "CompanyName_IsAsciiLetter",
     "CompanyName_IsAsciiDigit",
     "CompanyName_IsAsciiLetterOrDigit",
     "CompanyName_DigitKorean",
     "CompanyName_EnglishWordKorean",
-    "CompanyName_KRDictLoanwordKorean",
-    "CompanyName_KRDictLoanwordKorean_A",
-    "CompanyName_KRDictLoanwordKorean_B",
-    "CompanyName_KRDictLoanwordKorean_C",
-    "CompanyName_KRDictLoanwordKorean_D",
-    "CompanyName_KRDictLoanwordKorean_E",
-    "CompanyName_KRDictLoanwordKorean_F",
-    "CompanyName_KRDictLoanwordKorean_G",
-    "CompanyName_KRDictLoanwordKorean_H",
-    "CompanyName_KRDictLoanwordKorean_I",
-    "CompanyName_KRDictLoanwordKorean_J",
-    "CompanyName_KRDictLoanwordKorean_K",
-    "CompanyName_KRDictLoanwordKorean_L",
-    "CompanyName_KRDictLoanwordKorean_M",
-    "CompanyName_KRDictLoanwordKorean_N",
-    "CompanyName_KRDictLoanwordKorean_O",
-    "CompanyName_KRDictLoanwordKorean_P",
-    "CompanyName_KRDictLoanwordKorean_Q",
-    "CompanyName_KRDictLoanwordKorean_R",
-    "CompanyName_KRDictLoanwordKorean_S",
-    "CompanyName_KRDictLoanwordKorean_T",
-    "CompanyName_KRDictLoanwordKorean_U",
-    "CompanyName_KRDictLoanwordKorean_V",
-    "CompanyName_KRDictLoanwordKorean_W",
-    "CompanyName_KRDictLoanwordKorean_X",
-    "CompanyName_KRDictLoanwordKorean_Y",
-    "CompanyName_KRDictLoanwordKorean_Z",
+    "CompanyName_LoanwordDictionary",
+    "CompanyName_AddLoanwordPairs",
     "CompanyName_SpellAlphabetKorean",
     "CompanyName_AlphabetKorean"
 )
+
+$loanwordDataNames = @([regex]::Matches($source, "(?m)^Private Function (CompanyName_LoanwordData\d+)\(") | ForEach-Object { $_.Groups[1].Value })
+if ($loanwordDataNames.Count -lt 1) { throw "Loanword data functions not found." }
+$procedureNames += $loanwordDataNames
+$entryMatch = [regex]::Match($source, "' Entries: (\d+)\.")
+if (-not $entryMatch.Success -or [int]$entryMatch.Groups[1].Value -lt 5000) { throw "Loanword dictionary should hold at least 5000 entries." }
 
 $decl = [regex]::Match($source, '(?ms)^#If VBA7 Then\r?\nPrivate Declare PtrSafe Function CompanyName_NormalizeString.*?^#End If').Value
 if (-not $decl) { throw 'Unicode normalization declaration missing.' }
@@ -207,6 +189,13 @@ Public Function CompanyNameRulesPassed() As String
     resultText = CheckCase(resultText, "KRDict English loanword maps computer inside combined token", CompanyName_CleanOne("Computeracademy", options), KoComputer() & KoAcademy())
     resultText = CheckCase(resultText, "KRDict English loanword maps laptop inside combined token", CompanyName_CleanOne("Laptopservice", options), KoLaptop() & KoService())
     resultText = CheckCase(resultText, "KRDict English loanword maps keyboard inside combined token", CompanyName_CleanOne("Keyboardcenter", options), KoKeyboard() & KoCenter())
+    resultText = CheckCase(resultText, "curated business loanword inside combined token", CompanyName_CleanOne("Bluewave", options), ChrW(&HBE14) & ChrW(&HB8E8) & ChrW(&HC6E8) & ChrW(&HC774) & ChrW(&HBE0C))
+    resultText = CheckCase(resultText, "curated business loanwords cover whole token", CompanyName_CleanOne("Dreamfactory", options), ChrW(&HB4DC) & ChrW(&HB9BC) & ChrW(&HD329) & ChrW(&HD1A0) & ChrW(&HB9AC))
+    resultText = CheckCase(resultText, "curated food business loanword", CompanyName_CleanOne("Roastery", options), ChrW(&HB85C) & ChrW(&HC2A4) & ChrW(&HD130) & ChrW(&HB9AC))
+    resultText = CheckCase(resultText, "curated pet business loanword", CompanyName_CleanOne("Petshop", options), ChrW(&HD3AB) & ChrW(&HC0F5))
+    resultText = CheckCase(resultText, "short dictionary words do not split brand names", CompanyName_CleanOne("SAMSUNG", options), ChrW(&HC5D0) & ChrW(&HC2A4) & ChrW(&HC5D0) & ChrW(&HC774) & ChrW(&HC5E0) & ChrW(&HC5D0) & ChrW(&HC2A4) & ChrW(&HC720) & ChrW(&HC5D4) & ChrW(&HC9C0))
+    resultText = CheckCase(resultText, "longest dictionary coverage wins over left-first match", CompanyName_CleanOne("Kindustry", options), ChrW(&HCF00) & ChrW(&HC774) & ChrW(&HC778) & ChrW(&HB354) & ChrW(&HC2A4) & ChrW(&HD2B8) & ChrW(&HB9AC))
+    resultText = CheckCase(resultText, "dictionary lookup ignores letter case", CompanyName_CleanOne("SUNFLOWER", options), ChrW(&HC120) & ChrW(&HD50C) & ChrW(&HB77C) & ChrW(&HC6CC))
     resultText = CheckCase(resultText, "space removal can run before English word conversion by selected priority", CompanyName_CleanOne("KT mobile", options), KoKT() & KoMobile())
 
     Set options = CompanyName_DefaultOptions()
