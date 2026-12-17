@@ -951,7 +951,7 @@ Private Function OD_ConfirmHeaderAndRange(ByVal ws As Worksheet, _
         headerInput = InputBox("헤더 행 번호를 입력하세요." & vbCrLf & vbCrLf & _
                                "0: 헤더 없음, 선택 범위 첫 행부터 데이터로 사용" & vbCrLf & _
                                CStr(targetRange.Row) & "~" & CStr(lastRow) & ": 해당 행을 헤더로 사용", _
-                               "이상치 확인 - 헤더 행 지정", IIf(headerRow > 0, CStr(headerRow), "0"))
+                               "이상치 확인 - 헤더 행 지정", IIf(headerRow > 0, CStr(headerRow), "0"), XPos:=Toolkit_DialogLeft() * 20, YPos:=Toolkit_DialogTop() * 20)
         If Len(Trim$(headerInput)) = 0 Then Exit Function
         If Not IsNumeric(headerInput) Then
             MsgBox "헤더 행은 숫자로 입력하세요.", vbExclamation, "이상치 확인"
@@ -1394,7 +1394,7 @@ Private Function OD_CollectRunInputs(ByRef srcWs As Worksheet, _
     memo = InputBox( _
         "⑤ 결과 시트명에 붙일 메모를 입력하세요." & vbCrLf & vbCrLf & _
         "비워두어도 됩니다. 예: 1차검토, 매출, 쿼터A", _
-        "이상치 탐지 - 메모", "")
+        "이상치 탐지 - 메모", "", XPos:=Toolkit_DialogLeft() * 20, YPos:=Toolkit_DialogTop() * 20)
 
     OD_CollectRunInputs = True
 End Function

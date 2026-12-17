@@ -28,6 +28,10 @@ Public Sub Toolkit_ProgressClose()
 End Sub
 Public Sub Toolkit_RaiseIfCancelled()
 End Sub
+Public Function Toolkit_DialogLeft() As Double
+End Function
+Public Function Toolkit_DialogTop() As Double
+End Function
 Public Function CheckDartLive(ByVal key As String) As String
     On Error GoTo Failed
     Dim names As Object, codes As Object, stocks As Object, fields As Variant

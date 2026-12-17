@@ -1,7 +1,7 @@
 ﻿param([string]$ProjectRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path)
 $ErrorActionPreference = 'Stop'
 $source = Get-Content -LiteralPath (Join-Path $ProjectRoot 'src\SpssTools.bas') -Raw -Encoding UTF8
-$source = $source.Replace('MsgBox', 'TestMessage').Replace('InputBox(', 'TestInput(')
+$source = $source.Replace(', XPos:=Toolkit_DialogLeft() * 20, YPos:=Toolkit_DialogTop() * 20', '').Replace('MsgBox', 'TestMessage').Replace('InputBox(', 'TestInput(')
 $blocks = [ordered]@{}
 function Add-Procedure([string]$name) {
  if ($blocks.Contains($name)) { return }

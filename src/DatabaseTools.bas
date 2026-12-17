@@ -43,6 +43,7 @@ Public Sub Database_MergeSheetsByHeaders()
     Dim plan As Object
 
     Do
+        Toolkit_CenterOnCursorMonitor form
         form.Show
 
         Select Case LCase$(CStr(form.Action))
@@ -240,7 +241,7 @@ Public Sub Database_CreateMergeMarkerRows()
     Dim headerRowSetting As String
     headerRowSetting = InputBox("헤더 행 번호를 입력하세요." & vbCrLf & _
                                 "자동 탐지를 쓰려면 '자동' 또는 '0'을 입력하세요.", _
-                                "통합 표시행 만들기", "자동")
+                                "통합 표시행 만들기", "자동", XPos:=Toolkit_DialogLeft() * 20, YPos:=Toolkit_DialogTop() * 20)
     If Len(headerRowSetting) = 0 Then Exit Sub
 
     Dim sheets As Collection
@@ -517,6 +518,7 @@ Private Function DBMerge_ShowSetupForm(ByVal wb As Workbook, ByRef selectedSheet
     Dim form As Object
     Set form = VBA.UserForms.Add("frmDatabaseMergeSetup")
     form.Configure DBMerge_WorksheetNamesText(wb), keyHeader, outputHeadersCsv, outputSheetName, outputPosition, headerRowSetting, headerMode, idMode, keyMode, useMarkerRow
+    Toolkit_CenterOnCursorMonitor form
     form.Show
 
     If CBool(form.Cancelled) Then
@@ -551,6 +553,7 @@ Private Function DBMerge_ShowReviewForm(ByVal plan As Object) As Boolean
     Dim form As Object
     Set form = VBA.UserForms.Add("frmDatabaseMergeReview")
     form.Configure DBMerge_PlanSummary(plan), DBMerge_MappingSummary(plan)
+    Toolkit_CenterOnCursorMonitor form
     form.Show
 
     If Not CBool(form.Cancelled) Then DBMerge_ShowReviewForm = True
@@ -723,7 +726,7 @@ Private Function DBMerge_RequestManualKeyColumns(ByVal sheets As Collection, ByV
         Set keyRange = Application.InputBox( _
             ws.Name & " 시트에서 '" & keyHeader & "'로 사용할 KEY 열을 선택하세요." & vbCrLf & _
             "헤더 셀 하나, 열 일부, 또는 전체 열을 선택할 수 있습니다.", _
-            "시트 데이터 통합 - KEY 열 직접 지정", Type:=8)
+            "시트 데이터 통합 - KEY 열 직접 지정", Left:=Toolkit_DialogLeft(), Top:=Toolkit_DialogTop(), Type:=8)
         On Error GoTo 0
 
         If keyRange Is Nothing Then

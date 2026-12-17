@@ -20,6 +20,10 @@ Public Sub Toolkit_ProgressClose()
 End Sub
 Public Sub Toolkit_RaiseIfCancelled()
 End Sub
+Public Function Toolkit_DialogLeft() As Double
+End Function
+Public Function Toolkit_DialogTop() As Double
+End Function
 Public Function CheckDartRules() As String
     On Error GoTo Failed
     Dim doc As Object, value As Variant, names As Object, codes As Object, stocks As Object, issue As String

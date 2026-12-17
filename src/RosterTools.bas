@@ -313,7 +313,7 @@ Private Function Roster_SelectManualItems(ByVal title As String, ByVal promptTex
     If Len(optionsText) > 0 Then
         inputText = Toolkit_CheckListMenu(title, Split(promptText, vbCrLf)(0), optionsText, defaultText)
     Else
-        inputText = InputBox(promptText, title, defaultText)
+        inputText = InputBox(promptText, title, defaultText, XPos:=Toolkit_DialogLeft() * 20, YPos:=Toolkit_DialogTop() * 20)
     End If
     Set Roster_SelectManualItems = SPSS_ParseIndexSelection(inputText, maxIndex)
 End Function
@@ -719,7 +719,7 @@ Private Function Roster_ApplyManualIdColumn(ByVal dataRange As Range, ByVal head
     Set keyRange = Application.InputBox( _
         "ID/KEY로 사용할 열을 선택하세요." & vbCrLf & _
         "처음 선택한 원본 범위 안의 한 개 열만 사용할 수 있습니다.", _
-        "명부 검증 시트 - ID 열 직접 지정", Type:=8)
+        "명부 검증 시트 - ID 열 직접 지정", Left:=Toolkit_DialogLeft(), Top:=Toolkit_DialogTop(), Type:=8)
     On Error GoTo 0
 
     If keyRange Is Nothing Then Exit Function

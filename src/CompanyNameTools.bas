@@ -37,6 +37,7 @@ Private Function CompanyName_GetOptionsFromUser() As Object
 
     Dim form As Object
     Set form = VBA.UserForms.Add("frmCompanyNameOptions")
+    Toolkit_CenterOnCursorMonitor form
     form.Show
 
     If form.Cancelled Then

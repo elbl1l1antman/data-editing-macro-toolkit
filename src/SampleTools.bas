@@ -498,7 +498,7 @@ Public Sub SampleDesign_ListifyPopulationTableManual()
     Dim tableTitle As String
     tableTitle = InputBox("표 제목을 입력하세요. 비워두면 시트명과 값 영역 주소를 사용합니다.", _
                           "모집단 구성표 리스트화", _
-                          PopList_ManualDefaultTitle(rowAxisRange, valueRange))
+                          PopList_ManualDefaultTitle(rowAxisRange, valueRange), XPos:=Toolkit_DialogLeft() * 20, YPos:=Toolkit_DialogTop() * 20)
     If Len(Trim$(tableTitle)) = 0 Then tableTitle = PopList_ManualDefaultTitle(rowAxisRange, valueRange)
 
     Dim columnAxisName As String
@@ -775,6 +775,7 @@ Private Function PopList_ShowPreviewForm(ByVal blocks As Collection, ByVal sourc
     form.Configure PopList_BuildSummary(blocks, sourceRange), _
                    PopList_BuildPreview(blocks, sourceRange, columnAxisName, valueName, 25), _
                    columnAxisName, valueName, outputSheetName
+    Toolkit_CenterOnCursorMonitor form
     form.Show
 
     If CBool(form.Confirmed) Then
@@ -812,6 +813,7 @@ Private Function PopList_ShowManualPreviewForm(ByVal tableTitle As String, ByVal
     form.Configure PopList_BuildManualSummary(tableTitle, rowAxisRange, columnHeaderRange, valueRange), _
                    PopList_BuildManualPreview(tableTitle, rowAxisRange, columnHeaderRange, valueRange, columnAxisName, valueName, 25), _
                    columnAxisName, valueName, outputSheetName
+    Toolkit_CenterOnCursorMonitor form
     form.Show
 
     If CBool(form.Confirmed) Then
@@ -1675,6 +1677,7 @@ Private Function SampleDesign_ShowBandBuilder(ByVal wb As Workbook, ByRef output
     Dim form As Object
     Set form = VBA.UserForms.Add("frmSampleDesignBandBuilder")
     form.Configure SampleDesign_DefaultEmployeeBandSpec(), outputHeader
+    Toolkit_CenterOnCursorMonitor form
     form.Show
     If CBool(form.Cancelled) Then
         Unload form
@@ -1694,7 +1697,7 @@ End Function
 
 Private Function SampleDesign_ShowBandBuilderFallback(ByRef outputHeader As String, ByRef specText As String) As Boolean
     Dim headerInput As Variant
-    headerInput = Application.InputBox("결과 열 헤더를 입력하세요.", "표본설계 구간 만들기", outputHeader, Type:=2)
+    headerInput = Application.InputBox("결과 열 헤더를 입력하세요.", "표본설계 구간 만들기", outputHeader, Left:=Toolkit_DialogLeft(), Top:=Toolkit_DialogTop(), Type:=2)
     If VarType(headerInput) = vbBoolean And headerInput = False Then Exit Function
     outputHeader = Trim$(CStr(headerInput))
     If Len(outputHeader) = 0 Then outputHeader = "구간"
@@ -1703,7 +1706,7 @@ Private Function SampleDesign_ShowBandBuilderFallback(ByRef outputHeader As Stri
     presetInput = Application.InputBox("기본 예시를 선택하세요." & vbCrLf & _
         "1 = 종사자 구간" & vbCrLf & _
         "2 = 매출액 구간" & vbCrLf & _
-        "3 = 직접 입력", "표본설계 구간 만들기", 1, Type:=1)
+        "3 = 직접 입력", "표본설계 구간 만들기", 1, Left:=Toolkit_DialogLeft(), Top:=Toolkit_DialogTop(), Type:=1)
     If VarType(presetInput) = vbBoolean And presetInput = False Then Exit Function
     If CLng(presetInput) = 1 Then
         specText = SampleDesign_DefaultEmployeeBandSpec()
@@ -1716,7 +1719,7 @@ Private Function SampleDesign_ShowBandBuilderFallback(ByRef outputHeader As Stri
     End If
 
     Dim countInput As Variant
-    countInput = Application.InputBox("구간 개수를 입력하세요. 최대 15개까지 가능합니다.", "표본설계 구간 만들기", 5, Type:=1)
+    countInput = Application.InputBox("구간 개수를 입력하세요. 최대 15개까지 가능합니다.", "표본설계 구간 만들기", 5, Left:=Toolkit_DialogLeft(), Top:=Toolkit_DialogTop(), Type:=1)
     If VarType(countInput) = vbBoolean And countInput = False Then Exit Function
     Dim bandCount As Long
     bandCount = CLng(countInput)
@@ -1729,11 +1732,11 @@ Private Function SampleDesign_ShowBandBuilderFallback(ByRef outputHeader As Stri
     For i = 1 To bandCount
         Dim startText As String, endText As String, labelText As String
         Dim startInput As Variant, endInput As Variant, labelInput As Variant
-        startInput = Application.InputBox(i & "구간 시작값을 입력하세요. 첫 구간은 비워도 됩니다.", "표본설계 구간 만들기", "", Type:=2)
+        startInput = Application.InputBox(i & "구간 시작값을 입력하세요. 첫 구간은 비워도 됩니다.", "표본설계 구간 만들기", "", Left:=Toolkit_DialogLeft(), Top:=Toolkit_DialogTop(), Type:=2)
         If VarType(startInput) = vbBoolean And startInput = False Then Exit Function
-        endInput = Application.InputBox(i & "구간 종료값을 입력하세요. 마지막 구간은 비워도 됩니다.", "표본설계 구간 만들기", "", Type:=2)
+        endInput = Application.InputBox(i & "구간 종료값을 입력하세요. 마지막 구간은 비워도 됩니다.", "표본설계 구간 만들기", "", Left:=Toolkit_DialogLeft(), Top:=Toolkit_DialogTop(), Type:=2)
         If VarType(endInput) = vbBoolean And endInput = False Then Exit Function
-        labelInput = Application.InputBox(i & "구간명을 입력하세요. 비우면 조건으로 자동 생성됩니다.", "표본설계 구간 만들기", "", Type:=2)
+        labelInput = Application.InputBox(i & "구간명을 입력하세요. 비우면 조건으로 자동 생성됩니다.", "표본설계 구간 만들기", "", Left:=Toolkit_DialogLeft(), Top:=Toolkit_DialogTop(), Type:=2)
         If VarType(labelInput) = vbBoolean And labelInput = False Then Exit Function
         startText = CStr(startInput)
         endText = CStr(endInput)
@@ -2034,6 +2037,7 @@ Private Function SampleDesign_GetSetupFromUser() As Object
 
     Dim form As Object
     Set form = VBA.UserForms.Add("frmSampleDesignSetup")
+    Toolkit_CenterOnCursorMonitor form
     form.Show
     If CBool(form.Cancelled) Then
         Unload form
@@ -2069,7 +2073,7 @@ Private Function SampleDesign_GetSetupFallback() As Object
     setup("inputMode") = templateMode
 
     Dim targetInput As Variant
-    targetInput = Application.InputBox("전체 목표 표본수를 입력하세요.", "표본설계 기본 설정", setup("targetN"), Type:=1)
+    targetInput = Application.InputBox("전체 목표 표본수를 입력하세요.", "표본설계 기본 설정", setup("targetN"), Left:=Toolkit_DialogLeft(), Top:=Toolkit_DialogTop(), Type:=1)
     If VarType(targetInput) = vbBoolean And targetInput = False Then Exit Function
     If CLng(targetInput) > 0 Then setup("targetN") = CLng(targetInput)
 
@@ -3516,7 +3520,7 @@ Private Function SampleDesign_SelectMethod(ByRef methodName As String, ByRef alp
             Dim alphaInput As Variant
             alphaInput = Application.InputBox("멱배분 지수 alpha를 입력하세요." & vbCrLf & _
                                               "1=단순 비례, 0.5=제곱근 비례, 0=균등 배분", _
-                                              "표본설계 - alpha", CStr(alpha), Type:=1)
+                                              "표본설계 - alpha", CStr(alpha), Left:=Toolkit_DialogLeft(), Top:=Toolkit_DialogTop(), Type:=1)
             If VarType(alphaInput) = vbBoolean And alphaInput = False Then Exit Function
             alpha = CDbl(alphaInput)
         Case "4", "균등 배분", "균등": methodName = "균등 배분": alpha = 0
@@ -4019,6 +4023,7 @@ Public Sub SampleExtract_Run()
             "설계 시트 '" & designWs.Name & "'를 연결합니다. 명부의 층과 설계 구분은 검토 단계에서 선택합니다."
     End If
     Do
+        Toolkit_CenterOnCursorMonitor wizard
         wizard.Show
         actionName = LCase$(Trim$(CStr(wizard.Action)))
         Select Case actionName
@@ -4087,7 +4092,7 @@ Private Function SampleExtract_PickPopulationRange(ByVal wizard As Object) As Ra
     Set selectedRange = Application.InputBox( _
         "모집단의 헤더와 데이터를 함께 선택하세요." & vbCrLf & _
         "마우스 드래그, 주소 입력, 방향키와 Shift를 모두 사용할 수 있습니다.", _
-        "표본 추출 - 모집단 범위", Type:=8)
+        "표본 추출 - 모집단 범위", Left:=Toolkit_DialogLeft(), Top:=Toolkit_DialogTop(), Type:=8)
     On Error GoTo 0
     If selectedRange Is Nothing Then Exit Function
     minimumRows = IIf(wizard.HasHeader, 2, 1)

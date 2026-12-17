@@ -353,6 +353,7 @@ EditBands:
     form.Controls("lblGuide").Caption = "연령의 시작·종료 조건과 이름을 입력하세요. " & topAge & "세 이상은 하나의 묶음입니다."
     form.Controls("cmdEmployeePreset").Visible = False: form.Controls("cmdRevenuePreset").Visible = False
     form.Controls("cmdOK").Caption = "구간 확인"
+    Toolkit_CenterOnCursorMonitor form
     form.Show
     If CBool(form.Cancelled) Then Unload form: Exit Function
     spec = CStr(form.BandSpecText): Unload form: Set form = Nothing

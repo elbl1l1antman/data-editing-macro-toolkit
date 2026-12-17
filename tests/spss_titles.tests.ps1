@@ -39,6 +39,8 @@ End Function
 Private Function Toolkit_CanInsertRows(ByVal ws As Worksheet, ByVal rowNo As Long, ByVal rowCount As Long, ByVal operation As String) As Boolean
     Toolkit_CanInsertRows = True
 End Function
+Private Sub Toolkit_CenterOnCursorMonitor(ByVal dialog As Object)
+End Sub
 Public Function TestSpssTitles() As String
     On Error GoTo Failed
     Dim wb As Workbook, idx As Worksheet, one As Worksheet, two As Worksheet, rebuilt As Worksheet

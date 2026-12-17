@@ -13,7 +13,7 @@ Public Sub BizNo_SetApiKey()
     newKey = Application.InputBox( _
         "공공데이터포털 일반 인증키를 입력하세요." & vbCrLf & _
         "Encoding 키와 Decoding 키 모두 사용할 수 있습니다.", _
-        "사업자등록 API 인증키 설정", currentKey, Type:=2)
+        "사업자등록 API 인증키 설정", currentKey, Left:=Toolkit_DialogLeft(), Top:=Toolkit_DialogTop(), Type:=2)
 
     If VarType(newKey) = vbBoolean Then Exit Sub
     If Len(Trim$(CStr(newKey))) = 0 Then
@@ -223,6 +223,7 @@ Private Function Biz_GetStatusFieldOptions() As Collection
 
     Dim form As Object
     Set form = VBA.UserForms.Add("frmBizStatusFieldsOptions")
+    Toolkit_CenterOnCursorMonitor form
     form.Show
     If form.Cancelled Then
         Unload form
@@ -459,10 +460,10 @@ Public Sub NaverLocal_SetApiCredentials()
     Dim clientId As String
     Dim clientSecret As String
 
-    clientId = InputBox("네이버 Developers 애플리케이션의 Client ID를 입력하세요.", "네이버 지역검색 인증키", NaverLocal_GetClientId())
+    clientId = InputBox("네이버 Developers 애플리케이션의 Client ID를 입력하세요.", "네이버 지역검색 인증키", NaverLocal_GetClientId(), XPos:=Toolkit_DialogLeft() * 20, YPos:=Toolkit_DialogTop() * 20)
     If Len(Trim$(clientId)) = 0 Then Exit Sub
 
-    clientSecret = InputBox("네이버 Developers 애플리케이션의 Client Secret을 입력하세요.", "네이버 지역검색 인증키", NaverLocal_GetClientSecret())
+    clientSecret = InputBox("네이버 Developers 애플리케이션의 Client Secret을 입력하세요.", "네이버 지역검색 인증키", NaverLocal_GetClientSecret(), XPos:=Toolkit_DialogLeft() * 20, YPos:=Toolkit_DialogTop() * 20)
     If Len(Trim$(clientSecret)) = 0 Then Exit Sub
 
     SaveSetting NAVER_APP_NAME, NAVER_APP_SECTION, NAVER_CLIENT_ID_KEY, Trim$(clientId)
@@ -819,7 +820,7 @@ Public Sub NaverBusinessSearch_SearchSelection()
                            "예: " & NaverBusinessSearch_DefaultKeyword() & ", " & _
                            NaverBusinessSearch_OfficialHomepageKeyword() & ", " & _
                            NaverBusinessSearch_OfficialMallKeyword(), _
-                           PURPOSE, GetSetting(NAVER_APP_NAME, NAVER_APP_SECTION, NAVER_BUSINESS_KEYWORD_KEY, NaverBusinessSearch_DefaultKeyword()))
+                           PURPOSE, GetSetting(NAVER_APP_NAME, NAVER_APP_SECTION, NAVER_BUSINESS_KEYWORD_KEY, NaverBusinessSearch_DefaultKeyword()), XPos:=Toolkit_DialogLeft() * 20, YPos:=Toolkit_DialogTop() * 20)
     If StrPtr(keywordText) = 0 Then Exit Sub
     keywordText = Trim$(keywordText)
     SaveSetting NAVER_APP_NAME, NAVER_APP_SECTION, NAVER_BUSINESS_KEYWORD_KEY, keywordText
@@ -1066,7 +1067,7 @@ Public Sub NaverOfficialMall_FindLinksForSelection()
     Dim displayInput As Variant
     displayInput = Application.InputBox("업체당 확인할 웹문서 검색 결과 수를 입력하세요." & vbCrLf & _
                                         "권장값: 10, 허용 범위: 1~20", _
-                                        PURPOSE, defaultDisplay, Type:=1)
+                                        PURPOSE, defaultDisplay, Left:=Toolkit_DialogLeft(), Top:=Toolkit_DialogTop(), Type:=1)
     If VarType(displayInput) = vbBoolean And displayInput = False Then Exit Sub
 
     Dim displayCount As Long
@@ -1082,7 +1083,7 @@ Public Sub NaverOfficialMall_FindLinksForSelection()
 
     Dim delayInput As Variant
     delayInput = Application.InputBox("네이버 API 호출 사이 지연 시간을 초 단위로 입력하세요." & vbCrLf & _
-                                      "권장값: 0.3", PURPOSE, defaultDelay, Type:=1)
+                                      "권장값: 0.3", PURPOSE, defaultDelay, Left:=Toolkit_DialogLeft(), Top:=Toolkit_DialogTop(), Type:=1)
     If VarType(delayInput) = vbBoolean And delayInput = False Then Exit Sub
 
     Dim delaySeconds As Double
@@ -1574,6 +1575,7 @@ Private Function NaverLocal_GetBuildOptions() As Object
     Dim form As Object
     Set form = VBA.UserForms.Add("frmNaverLocalBuildOptions")
     form.Configure defaultIndustry, defaultDisplayCount, defaultDelaySeconds, defaultSortMode, defaultDongBasis, defaultSido, defaultSigungu, NaverLocal_GetRegionOptionsText(ActiveWorkbook)
+    Toolkit_CenterOnCursorMonitor form
     form.Show
     If form.Cancelled Then
         Unload form
@@ -1596,7 +1598,7 @@ Private Function NaverLocal_GetBuildOptions() As Object
 
 Fallback:
     Dim industry As String
-    industry = InputBox("검색할 업종/키워드를 입력하세요. 예: 서점, 카페, 음식점", "네이버 신규 리스트", defaultIndustry)
+    industry = InputBox("검색할 업종/키워드를 입력하세요. 예: 서점, 카페, 음식점", "네이버 신규 리스트", defaultIndustry, XPos:=Toolkit_DialogLeft() * 20, YPos:=Toolkit_DialogTop() * 20)
     If Len(Trim$(industry)) = 0 Then Exit Function
     Set options = CreateObject("Scripting.Dictionary")
     options("industry") = Trim$(industry)
@@ -1794,6 +1796,7 @@ Private Function NaverLocal_GetVerifyOptions() As Object
 
     Dim form As Object
     Set form = VBA.UserForms.Add("frmNaverLocalVerifyOptions")
+    Toolkit_CenterOnCursorMonitor form
     form.Show
     If form.Cancelled Then
         Unload form

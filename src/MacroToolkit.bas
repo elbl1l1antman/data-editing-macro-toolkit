@@ -59,6 +59,34 @@ Private gProgressForm As Object
 Private mToolkitCancelRequested As Boolean
 Private mToolkitLastProgressRefresh As Double
 
+' 듀얼 모니터에서 팝업을 마우스가 있는 모니터에 띄우기 위한 Windows API
+Private Type TOOLKIT_POINT
+    X As Long
+    Y As Long
+End Type
+Private Type TOOLKIT_RECT
+    Left As Long
+    Top As Long
+    Right As Long
+    Bottom As Long
+End Type
+Private Type TOOLKIT_MONITORINFO
+    cbSize As Long
+    rcMonitor As TOOLKIT_RECT
+    rcWork As TOOLKIT_RECT
+    dwFlags As Long
+End Type
+Private Declare PtrSafe Function Toolkit_GetCursorPos Lib "user32" Alias "GetCursorPos" (ByRef lpPoint As TOOLKIT_POINT) As Long
+Private Declare PtrSafe Function Toolkit_MonitorFromRect Lib "user32" Alias "MonitorFromRect" (ByRef lprc As TOOLKIT_RECT, ByVal dwFlags As Long) As LongPtr
+Private Declare PtrSafe Function Toolkit_GetMonitorInfo Lib "user32" Alias "GetMonitorInfoW" (ByVal hMonitor As LongPtr, ByRef lpmi As TOOLKIT_MONITORINFO) As Long
+Private Declare PtrSafe Function Toolkit_GetDC Lib "user32" Alias "GetDC" (ByVal hWnd As LongPtr) As LongPtr
+Private Declare PtrSafe Function Toolkit_ReleaseDC Lib "user32" Alias "ReleaseDC" (ByVal hWnd As LongPtr, ByVal hdc As LongPtr) As Long
+Private Declare PtrSafe Function Toolkit_GetDeviceCaps Lib "gdi32" Alias "GetDeviceCaps" (ByVal hdc As LongPtr, ByVal nIndex As Long) As Long
+
+' InputBox 크기를 알 수 없어 대략값으로 가운데를 맞춘다(포인트).
+Private Const TOOLKIT_INPUTBOX_WIDTH As Double = 260
+Private Const TOOLKIT_INPUTBOX_HEIGHT As Double = 130
+
 ' ============================================================
 ' 프로시저 : Toolkit_About
 ' 설  명  : 툴킷의 버전과 주요 기능을 팝업 메시지로 안내
@@ -240,6 +268,7 @@ Public Sub Toolkit_ProgressShow(ByVal title As String, ByVal message As String, 
     Set gProgressForm = VBA.UserForms.Add("frmProgressStatus")
     If Not gProgressForm Is Nothing Then
         gProgressForm.Configure title, totalCount, message
+        Toolkit_CenterOnCursorMonitor gProgressForm
         gProgressForm.Show vbModeless
     End If
     Application.StatusBar = title & " - " & message
@@ -357,7 +386,7 @@ Public Function Toolkit_GetRangeFromUserForm(ByVal formTitle As String, _
     Set targetRange = Application.InputBox(Prompt:=promptText, _
                                            Title:=formTitle, _
                                            Default:=defaultAddress, _
-                                           Type:=8)
+                                           Left:=Toolkit_DialogLeft(), Top:=Toolkit_DialogTop(), Type:=8)
     If Err.Number <> 0 Then
         Err.Clear
         Set targetRange = Nothing
@@ -836,6 +865,7 @@ Public Function Toolkit_ButtonMenu(ByVal title As String, ByVal guideText As Str
     Dim form As Object
     Set form = VBA.UserForms.Add("frmToolkitButtonMenu")
     form.Configure title, guideText, optionsText, defaultChoice
+    Toolkit_CenterOnCursorMonitor form
     form.Show
     Toolkit_ButtonMenu = CStr(form.SelectedKey)
     Unload form
@@ -938,6 +968,7 @@ Public Function Toolkit_CheckListMenu(ByVal title As String, ByVal guideText As 
     Dim form As Object
     Set form = VBA.UserForms.Add("frmToolkitCheckListMenu")
     form.Configure title, guideText, optionsText, defaultCsv
+    Toolkit_CenterOnCursorMonitor form
     form.Show
     Toolkit_CheckListMenu = CStr(form.SelectedKeys)
     Unload form
@@ -1202,3 +1233,71 @@ End Sub
 Public Sub Ribbon_DatabaseSplitMergedSheet(control As IRibbonControl)
     Database_SplitMergedSheetBySource
 End Sub
+
+' ============================================================
+' 프로시저 : Toolkit_CenterOnCursorMonitor
+' 설  명  : UserForm을 마우스가 있는 모니터의 작업 영역 가운데에 띄운다.
+'           모니터 정보를 구하지 못하면 기존 위치(Excel 창 기준)를 그대로 둔다.
+' ============================================================
+Public Sub Toolkit_CenterOnCursorMonitor(ByVal dialog As Object)
+    Dim areaLeft As Double, areaTop As Double, areaWidth As Double, areaHeight As Double
+    If dialog Is Nothing Then Exit Sub
+    If Not Toolkit_CursorWorkArea(areaLeft, areaTop, areaWidth, areaHeight) Then Exit Sub
+    On Error Resume Next
+    dialog.StartUpPosition = 0
+    dialog.Left = areaLeft + Toolkit_NonNegative((areaWidth - dialog.Width) / 2)
+    dialog.Top = areaTop + Toolkit_NonNegative((areaHeight - dialog.Height) / 2)
+End Sub
+
+' InputBox 왼쪽 위치(포인트). VBA InputBox의 XPos에는 20을 곱해 트윕으로 넘긴다.
+Public Function Toolkit_DialogLeft() As Double
+    Dim areaLeft As Double, areaTop As Double, areaWidth As Double, areaHeight As Double
+    If Toolkit_CursorWorkArea(areaLeft, areaTop, areaWidth, areaHeight) Then
+        Toolkit_DialogLeft = areaLeft + Toolkit_NonNegative((areaWidth - TOOLKIT_INPUTBOX_WIDTH) / 2)
+    Else
+        Toolkit_DialogLeft = Application.Left + Toolkit_NonNegative((Application.Width - TOOLKIT_INPUTBOX_WIDTH) / 2)
+    End If
+End Function
+
+' InputBox 위쪽 위치(포인트). VBA InputBox의 YPos에는 20을 곱해 트윕으로 넘긴다.
+Public Function Toolkit_DialogTop() As Double
+    Dim areaLeft As Double, areaTop As Double, areaWidth As Double, areaHeight As Double
+    If Toolkit_CursorWorkArea(areaLeft, areaTop, areaWidth, areaHeight) Then
+        Toolkit_DialogTop = areaTop + Toolkit_NonNegative((areaHeight - TOOLKIT_INPUTBOX_HEIGHT) / 2)
+    Else
+        Toolkit_DialogTop = Application.Top + Toolkit_NonNegative((Application.Height - TOOLKIT_INPUTBOX_HEIGHT) / 2)
+    End If
+End Function
+
+Private Function Toolkit_CursorWorkArea(ByRef areaLeft As Double, ByRef areaTop As Double, _
+                                        ByRef areaWidth As Double, ByRef areaHeight As Double) As Boolean
+    On Error GoTo Failed
+    Dim cursorPoint As TOOLKIT_POINT, probe As TOOLKIT_RECT, info As TOOLKIT_MONITORINFO
+    Dim monitorHandle As LongPtr, screenDc As LongPtr, dpi As Long, pointScale As Double
+
+    If Toolkit_GetCursorPos(cursorPoint) = 0 Then Exit Function
+    probe.Left = cursorPoint.X: probe.Top = cursorPoint.Y
+    probe.Right = cursorPoint.X + 1: probe.Bottom = cursorPoint.Y + 1
+    monitorHandle = Toolkit_MonitorFromRect(probe, 2) ' MONITOR_DEFAULTTONEAREST
+    If monitorHandle = 0 Then Exit Function
+    info.cbSize = Len(info)
+    If Toolkit_GetMonitorInfo(monitorHandle, info) = 0 Then Exit Function
+
+    screenDc = Toolkit_GetDC(0)
+    dpi = Toolkit_GetDeviceCaps(screenDc, 88) ' LOGPIXELSX
+    Toolkit_ReleaseDC 0, screenDc
+    If dpi <= 0 Then dpi = 96
+    ' shortcut: 시스템 DPI 하나로 픽셀을 포인트로 바꾼다. 모니터별 배율이 달라 위치가 어긋나면 GetDpiForMonitor로 바꾼다.
+    pointScale = 72# / dpi
+
+    areaLeft = info.rcWork.Left * pointScale
+    areaTop = info.rcWork.Top * pointScale
+    areaWidth = (info.rcWork.Right - info.rcWork.Left) * pointScale
+    areaHeight = (info.rcWork.Bottom - info.rcWork.Top) * pointScale
+    Toolkit_CursorWorkArea = (areaWidth > 0 And areaHeight > 0)
+Failed:
+End Function
+
+Private Function Toolkit_NonNegative(ByVal value As Double) As Double
+    If value > 0 Then Toolkit_NonNegative = value
+End Function

@@ -514,7 +514,7 @@ Public Sub SPSS_DeleteOptionColumns()
     labelInput = InputBox("삭제할 보기 이름을 입력하세요. 여러 개는 쉼표로 구분합니다." & vbCrLf & vbCrLf & _
                           "표 머리글에서 이름이 정확히 같은 열만 삭제합니다." & vbCrLf & _
                           "예: 계  /  계, 합계" & vbCrLf & _
-                          "'총계', '▶합계◀' 같은 다른 이름은 삭제하지 않습니다.", OPTION_DELETE_TITLE, "계")
+                          "'총계', '▶합계◀' 같은 다른 이름은 삭제하지 않습니다.", OPTION_DELETE_TITLE, "계", XPos:=Toolkit_DialogLeft() * 20, YPos:=Toolkit_DialogTop() * 20)
     If Len(Trim$(labelInput)) = 0 Then Exit Sub
 
     Dim labels As Object
@@ -1122,6 +1122,7 @@ Private Function SPSS_ShowRebuildOptionsForm(ByVal tables As Collection, _
     Dim form As Object
     Set form = VBA.UserForms.Add("frmSpssRebuildOptions")
     form.InitializeOptions tables, banners
+    Toolkit_CenterOnCursorMonitor form
     form.Show
 
     If form.Cancelled Then

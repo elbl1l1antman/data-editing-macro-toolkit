@@ -12,7 +12,7 @@ Private Declare Function Kosis_MoveFileEx Lib "kernel32" Alias "MoveFileExW" (By
 
 Public Sub Kosis_SetApiKey()
     Dim answer As Variant, value As String
-    answer = Application.InputBox("KOSIS 인증키를 입력하세요. 빈칸은 기존 키를 유지합니다.", "KOSIS 인증키 설정", Type:=2)
+    answer = Application.InputBox("KOSIS 인증키를 입력하세요. 빈칸은 기존 키를 유지합니다.", "KOSIS 인증키 설정", Left:=Toolkit_DialogLeft(), Top:=Toolkit_DialogTop(), Type:=2)
     If VarType(answer) = vbBoolean Then Exit Sub
     value = Trim$(CStr(answer))
     If Len(value) = 0 Then Exit Sub
@@ -38,6 +38,7 @@ Public Function Kosis_PickItems(ByVal title As String, ByVal guide As String, By
     Set form = VBA.UserForms.Add("frmKosisPicker")
     goBack = False
     form.Configure title, guide, metadata, axis, defaults
+    Toolkit_CenterOnCursorMonitor form
     form.Show
     If Not CBool(form.Accepted) Then GoTo Cancelled
     chosen = CStr(form.SelectedKeys)

@@ -98,7 +98,7 @@ Public Sub SampleCandidate_Start()
     For Each key In groupPops.Keys
         answer = Application.InputBox("목표 그룹: " & CStr(groupNames(key)) & vbCrLf & _
             "모집단: " & Format$(CDbl(groupPops(key)), "#,##0") & vbCrLf & _
-            "이 그룹의 목표 표본수를 입력하세요.", "표본설계 5/5 - 목표 입력", 0, Type:=1)
+            "이 그룹의 목표 표본수를 입력하세요.", "표본설계 5/5 - 목표 입력", 0, Left:=Toolkit_DialogLeft(), Top:=Toolkit_DialogTop(), Type:=1)
         If VarType(answer) = vbBoolean Then Exit Sub
         If CDbl(answer) < 0 Or CDbl(answer) <> Fix(CDbl(answer)) Or CDbl(answer) > 2147483647# Then Err.Raise 5, , "목표 표본수는 0 이상의 정수여야 합니다."
         If CDbl(answer) > CDbl(groupPops(key)) Then Err.Raise 5, , "목표 그룹 '" & CStr(groupNames(key)) & "'의 표본수가 모집단보다 큽니다."
@@ -141,11 +141,11 @@ Public Sub SampleCandidate_Start()
     End If
     If Len(constraintChoice) = 0 Then Exit Sub
     If constraintChoice = "2" Then
-        answer = Application.InputBox("각 셀의 최소 표본수를 입력하세요. 적용하지 않으려면 0을 입력합니다.", "최소 표본수", 0, Type:=1)
+        answer = Application.InputBox("각 셀의 최소 표본수를 입력하세요. 적용하지 않으려면 0을 입력합니다.", "최소 표본수", 0, Left:=Toolkit_DialogLeft(), Top:=Toolkit_DialogTop(), Type:=1)
         If VarType(answer) = vbBoolean Then Exit Sub
         If CDbl(answer) < 0 Or CDbl(answer) <> Fix(CDbl(answer)) Or CDbl(answer) > 2147483647# Then Err.Raise 5, , "최소 표본수는 0 이상의 정수여야 합니다."
         minimum = CLng(answer)
-        answer = Application.InputBox("각 셀의 최대 표본수를 입력하세요. 별도 제한이 없으면 0을 입력합니다.", "최대 표본수", 0, Type:=1)
+        answer = Application.InputBox("각 셀의 최대 표본수를 입력하세요. 별도 제한이 없으면 0을 입력합니다.", "최대 표본수", 0, Left:=Toolkit_DialogLeft(), Top:=Toolkit_DialogTop(), Type:=1)
         If VarType(answer) = vbBoolean Then Exit Sub
         If CDbl(answer) < 0 Or CDbl(answer) <> Fix(CDbl(answer)) Or CDbl(answer) > 2147483647# Then Err.Raise 5, , "최대 표본수는 0 이상의 정수여야 합니다."
         maximum = CLng(answer)
@@ -209,7 +209,7 @@ Private Function SampleCandidate_ChooseMethod(ByVal title As String, ByRef metho
         Case "2": method = "sqrt"
         Case "3"
             method = "power"
-            answer = Application.InputBox("멱배분 지수를 입력하세요. 1은 비례, 0.5는 제곱근 비례입니다.", "멱배분 지수", 0.5, Type:=1)
+            answer = Application.InputBox("멱배분 지수를 입력하세요. 1은 비례, 0.5는 제곱근 비례입니다.", "멱배분 지수", 0.5, Left:=Toolkit_DialogLeft(), Top:=Toolkit_DialogTop(), Type:=1)
             If VarType(answer) = vbBoolean Then Exit Function
             alpha = CDbl(answer)
         Case "4": method = "equal"
@@ -222,7 +222,7 @@ Private Function SampleCandidate_PickRange(ByVal title As String, ByVal guidance
     On Error Resume Next
     Set selectedRange = Application.InputBox(guidance & vbCrLf & vbCrLf & _
         "입력칸에 주소를 입력하거나 시트에서 마우스 또는 키보드로 범위를 선택하세요.", _
-        title, Default:="", Type:=8)
+        title, Default:="", Left:=Toolkit_DialogLeft(), Top:=Toolkit_DialogTop(), Type:=8)
     If Err.Number <> 0 Then
         Err.Clear
         Set selectedRange = Nothing
@@ -262,6 +262,7 @@ Private Function SampleCandidate_Preview(ByVal records As Collection, ByVal rowA
     form.Controls("lblValueName").Visible = False
     form.Controls("txtValueName").Visible = False
     form.Controls("cmdRun").Caption = "다음"
+    Toolkit_CenterOnCursorMonitor form
     form.Show
     If CBool(form.Confirmed) Then
         outputName = CStr(form.OutputSheetName)

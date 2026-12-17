@@ -10,6 +10,12 @@ $core = $core -replace '(?m)^Option Explicit\s*', ''
 $test = @'
 Public Sub Toolkit_RaiseIfCancelled()
 End Sub
+Public Function Toolkit_DialogLeft() As Double
+End Function
+Public Function Toolkit_DialogTop() As Double
+End Function
+Public Sub Toolkit_CenterOnCursorMonitor(ByVal dialog As Object)
+End Sub
 Public Sub Toolkit_ProgressUpdate(ByVal current As Long, ByVal total As Long, ByVal message As String)
 End Sub
 Public Function TestAgeBands() As String

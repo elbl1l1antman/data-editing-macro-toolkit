@@ -12,7 +12,7 @@ Private Declare Function Dart_MoveFileEx Lib "kernel32" Alias "MoveFileExW" (ByV
 
 Public Sub Dart_SetApiKey()
     Dim valueIn As Variant
-    valueIn = Application.InputBox("OpenDART 인증키 40자리를 입력하세요. 빈칸은 기존 키를 유지합니다.", "DART 인증키 설정", Type:=2)
+    valueIn = Application.InputBox("OpenDART 인증키 40자리를 입력하세요. 빈칸은 기존 키를 유지합니다.", "DART 인증키 설정", Left:=Toolkit_DialogLeft(), Top:=Toolkit_DialogTop(), Type:=2)
     If VarType(valueIn) = vbBoolean Then Exit Sub
     If Len(Trim$(CStr(valueIn))) = 0 Then Exit Sub
     If Not Dart_ValidKey(Trim$(CStr(valueIn))) Then
@@ -68,7 +68,7 @@ Public Sub Dart_SearchCompanies()
     firstData = 1
     If headerChoice = vbYes Then firstData = 2
     If target.Rows.Count < firstData Then Exit Sub
-    yearValue = Application.InputBox("매출액과 종사자 수를 조회할 사업연도를 입력하세요. 사업보고서 기준입니다.", "DART 사업연도", Year(Date) - 1, Type:=1)
+    yearValue = Application.InputBox("매출액과 종사자 수를 조회할 사업연도를 입력하세요. 사업보고서 기준입니다.", "DART 사업연도", Year(Date) - 1, Left:=Toolkit_DialogLeft(), Top:=Toolkit_DialogTop(), Type:=1)
     If VarType(yearValue) = vbBoolean Then Exit Sub
     If yearValue <> Fix(yearValue) Or yearValue < 2015 Or yearValue > Year(Date) Then
         MsgBox "2015년부터 현재 연도 사이의 사업연도를 입력하세요.", vbExclamation, "DART 사업연도"

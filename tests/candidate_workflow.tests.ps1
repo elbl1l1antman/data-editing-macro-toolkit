@@ -8,7 +8,7 @@ $ui = $ui.Replace('Option Explicit', "Option Explicit`r`nPrivate mRangeCall As L
 $ui = [regex]::Replace($ui, '(?ms)^Private Function SampleCandidate_PickRange\(.*?^End Function\s*', '')
 $ui = $ui.Replace('If Not SampleCandidate_PickRange(', 'If Not Toolkit_GetRangeFromUserForm(')
 $ui = $ui.Replace('If Not SampleCandidate_Preview(records,', 'If Not TestPreview(records,')
-$ui = $ui.Replace('Application.InputBox(', 'TestInputBox(').Replace('Type:=1', 'argType:=1').Replace('MsgBox', 'TestMsgBox')
+$ui = $ui.Replace(', Left:=Toolkit_DialogLeft(), Top:=Toolkit_DialogTop()', '').Replace('Application.InputBox(', 'TestInputBox(').Replace('Type:=1', 'argType:=1').Replace('MsgBox', 'TestMsgBox')
 $test = @'
 Public Function Toolkit_GetRangeFromUserForm(ByVal title As String, ByVal guide As String, ByRef target As Range) As Boolean
     If mCancel Then Exit Function
@@ -39,6 +39,8 @@ End Function
 Public Function TestInputBox(ByVal Prompt As String, ByVal Title As String, ByVal defaultValue As Variant, Optional ByVal argType As Variant) As Variant
     TestInputBox = 20
 End Function
+Public Sub Toolkit_CenterOnCursorMonitor(ByVal dialog As Object)
+End Sub
 Public Function TestMsgBox(ByVal Prompt As String, Optional ByVal Buttons As Variant, Optional ByVal Title As Variant) As Long
     TestMsgBox = vbYes
 End Function
